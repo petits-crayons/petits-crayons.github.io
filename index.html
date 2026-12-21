@@ -71,6 +71,15 @@ footer{text-align:center;font-size:13px;padding:24px 16px;color:#556}
       <a href="https://amzn.eu/d/08riwDWD" target="_blank" rel="noopener">« Je colorie mes 100 premiers dessins »</a> sur Amazon.</div>
   </div>
 </main>
+<div class="voile" id="apercu" role="dialog" aria-modal="true">
+  <div class="fenetre-achat">
+    <h2>VOTRE COLORIAGE</h2>
+    <p id="apercu-msg">Préparation du coloriage…</p>
+    <img id="apercu-img" alt="Le coloriage du prénom" style="width:100%;max-width:300px;border:1px solid #ccd;border-radius:6px">
+    <button class="btn-achat" id="btn-partager" onclick="partagerImage()" style="width:100%;cursor:pointer">🖨️ Imprimer / Enregistrer</button>
+    <button class="btn-second" onclick="fermerApercu()">Fermer</button>
+  </div>
+</div>
 <div class="voile" id="voile" role="dialog" aria-modal="true" aria-labelledby="titre-achat">
   <div class="fenetre-achat">
     <h2 id="titre-achat">BRAVO !</h2>
@@ -125,31 +134,47 @@ if (DANS_APPLI) $("astuce").classList.add("visible");
 // Le coloriage en image A4 (PNG 150 dpi), avec la police intégrée
 function imagePNG(){
   return new Promise((ok, ko) => {
-    let svg = $("feuille").innerHTML.replace('<svg ', '<svg width="1240" height="1754" ');
-    svg = svg.replace(/(<svg[^>]*>)/, '$1<style>@font-face{font-family:"Lucky";src:url(' + POLICE + ')}</style>');
+    const K = 1240 / 210;
+    let svg = $("feuille").innerHTML.replace(/<text[^>]*font-family="Lucky"[^>]*>[\s\S]*?<\/text>/g, "");
+    svg = svg.replace('<svg ', '<svg width="1240" height="1754" ');
     const img = new Image();
-    img.onload = () => { const c = document.createElement("canvas"); c.width = 1240; c.height = 1754;
+    img.onload = () => { try {
+      const c = document.createElement("canvas"); c.width = 1240; c.height = 1754;
       const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(b => b ? ok(b) : ko(new Error("image")), "image/png"); };
+      const nom = ($("prenom").value.trim() || "LÉNA").toUpperCase().slice(0,14), fs = Math.min(64, 190 / (nom.length * 0.62));
+      const ecrire = (t, y, taille, trait) => { g.font = (taille*K) + 'px "Lucky", sans-serif'; g.textAlign = "center"; g.lineJoin = "round";
+        g.fillStyle = "#fff"; g.fillText(t, 105*K, y*K); g.lineWidth = trait*K; g.strokeStyle = "#000"; g.strokeText(t, 105*K, y*K); };
+      ecrire("LE COLORIAGE DE", 34, 15, 0.9); ecrire(nom, 92 + fs*0.18, fs, Math.max(1.1, fs/34));
+      c.toBlob(b => b ? ok(b) : ko(new Error("image")), "image/png");
+    } catch(e) { ko(e); } };
     img.onerror = ko;
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
 }
 function nomFichier(){ const n = ($("prenom").value.trim() || "prenom").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
   return "coloriage-" + n + ".png"; }
-async function telecharger(partageAuto){
-  compter(partageAuto ? "impression-mobile" : "telechargement");
+let fichierPret = null;
+async function telecharger(surTelephone){
+  compter(surTelephone ? "impression-mobile" : "telechargement");
+  $("apercu").classList.add("ouvert"); $("apercu-img").removeAttribute("src"); $("apercu-msg").textContent = "Préparation du coloriage…";
+  $("btn-partager").disabled = true; fichierPret = null;
   try {
-    const b = await imagePNG(); const f = new File([b], nomFichier(), {type: "image/png"});
-    if (navigator.canShare && navigator.canShare({files: [f]})) {   // iPhone / Android : menu Partager → « Imprimer » ou « Enregistrer l'image »
-      try { await navigator.share({files: [f], title: "Coloriage du prénom"}); } catch(e) { return; }
-    } else {
-      const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = f.name;
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    }
-    attenteAchat = true; setTimeout(ouvrirAchat, 1500);
-  } catch(e) { alert("Oups, l'image n'a pas pu être créée. Ouvrez la page dans Safari ou Chrome pour imprimer."); }
+    const b = await imagePNG(); fichierPret = new File([b], nomFichier(), {type: "image/png"});
+    $("apercu-img").src = URL.createObjectURL(b); $("btn-partager").disabled = false;
+    $("apercu-msg").innerHTML = "C'est prêt ! Touchez le bouton ci-dessous, puis <b>« Imprimer »</b> ou <b>« Enregistrer l'image »</b>.<br><small>Ou appui long sur l'image.</small>";
+  } catch(e) { $("apercu-msg").textContent = "Oups, l'image n'a pas pu être créée. Ouvrez la page dans Safari ou Chrome."; }
 }
+function partagerImage(){   // appelé directement par le toucher : l'iPhone accepte d'ouvrir le menu
+  if (!fichierPret) return;
+  const f = fichierPret, fini = () => { fermerApercu(); attenteAchat = true; setTimeout(ouvrirAchat, 800); };
+  if (navigator.canShare && navigator.canShare({files: [f]})) {
+    navigator.share({files: [f]}).then(fini).catch(() => {});
+  } else {
+    const a = document.createElement("a"); a.href = $("apercu-img").src; a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(fini, 1500);
+  }
+}
+function fermerApercu(){ $("apercu").classList.remove("ouvert"); }
 
 // Fenêtre « achat » : seulement APRÈS une vraie impression ou un vrai enregistrement (jamais à la place)
 let attenteAchat = false;
