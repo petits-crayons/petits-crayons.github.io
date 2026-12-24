@@ -14,6 +14,11 @@ header{background:var(--bleu);padding:24px 16px;text-align:center}
 h1{font-family:"Lucky",sans-serif;font-weight:400;color:#fff;font-size:clamp(30px,7vw,52px);margin:0;letter-spacing:1px;
    -webkit-text-stroke:2px var(--navy);paint-order:stroke fill}
 header p{margin:8px 0 0;font-size:18px;font-weight:600}
+.noel-banniere{display:none;background:#c8102e;color:#fff;text-align:center;padding:10px 16px;font:700 17px system-ui;line-height:1.35;
+  background-image:radial-gradient(#ffffff55 2px,transparent 3px);background-size:26px 26px}
+.noel-banniere.visible{display:block}
+.noel-banniere b{font-family:"Lucky",sans-serif;font-weight:400;font-size:20px;letter-spacing:.5px}
+@media print{.noel-banniere{display:none!important}}
 main{max-width:860px;margin:0 auto;padding:16px}
 .panneau{background:#fff;border:3px solid var(--navy);border-radius:18px;padding:16px;margin-bottom:16px}
 label{font-weight:700;display:block;margin-bottom:6px}
@@ -59,6 +64,7 @@ footer{text-align:center;font-size:13px;padding:24px 16px;color:#556}
 </style></head>
 <body>
 <header><h1>LE COLORIAGE DU PRÉNOM</h1><p>Gratuit à imprimer • Dès 2 ans</p></header>
+<div class="noel-banniere" id="noel">🎄 <b>SPÉCIAL NOËL</b> 🎄<br>Son prénom avec le sapin, le cadeau et le bonhomme de neige : un coloriage à glisser sous le sapin.</div>
 <main>
   <div class="panneau">
     <label for="prenom">Le prénom de votre enfant :</label>
@@ -112,6 +118,7 @@ function compter(evt){ try { if (window.goatcounter && window.goatcounter.count)
 const NOMS = {noel:"Noël 🎄",sauvages:"Animaux sauvages",ferme:"Ferme",jouets:"Jouets",vehicules:"Véhicules",nature:"Nature",mer:"Mer",gourmand:"Gourmand"};
 const _d = new Date(); // Noël proposé d'office du 1er décembre au 6 janvier
 let theme = (_d.getMonth() === 11 || (_d.getMonth() === 0 && _d.getDate() <= 6)) ? "noel" : "sauvages";
+if (theme === "noel") document.getElementById("noel").classList.add("visible");  // bannière de Noël : s'efface seule après le 6 janvier
 const $ = id => document.getElementById(id);
 function esc(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function dessin(body,x,y,t){return `<g transform="translate(${x} ${y}) scale(${t/400})"><g fill="#fff" stroke="#000" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">${body}</g></g>`}
